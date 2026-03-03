@@ -1,3 +1,5 @@
+// changes: line 85: MAX MONSTERS constant
+
 // RAVEN BEGIN
 // bdube: note that this file is no longer merged with Doom3 updates
 //
@@ -79,6 +81,8 @@ const int	RAGDOLL_DEATH_TIME	= 3000;
 #endif
 const int	STEPUP_TIME			= 200;
 const int	MAX_INVENTORY_ITEMS = 20;
+//NEW
+const int MAX_MONSTERS = 5;
 
 const int	ARENA_POWERUP_MASK = ( 1 << POWERUP_AMMOREGEN ) | ( 1 << POWERUP_GUARD ) | ( 1 << POWERUP_DOUBLER ) | ( 1 << POWERUP_SCOUT );
 
@@ -193,6 +197,41 @@ const idVec4 marineHitscanTint( 0.69f, 1.0f, 0.4f, 1.0f );
 const idVec4 stroggHitscanTint( 1.0f, 0.5f, 0.0f, 1.0f );
 const idVec4 defaultHitscanTint( 0.4f, 1.0f, 0.4f, 1.0f );
 
+
+/*
+Monster Inventory: Clear
+
+*/
+void idMonsterInventory::Clear(void) {
+	//clear everything...
+}
+
+/*
+Monster Inventory: Add Monster
+*/
+
+bool idMonsterInventory::AddMonster(idPlayer* player, idAI* monster) {
+	if (monsters.Num() < MAX_MONSTERS) {
+		//get the type of the monster
+		const char* clsname = monster->GetClassname();
+		//invoke constructors
+
+		//set special properties here, heal up, etc
+		//despawn that monster
+		return true; 
+	}
+	return false;
+}
+
+/*
+Monster Inventory: Remove Monster
+*/
+bool idMonsterInventory::RemoveMonster(idPlayer* player, int index) {
+	if (index > 0 && index < monsters.Num()) {
+		return monsters.RemoveIndex(index);
+	}
+	return false; 
+}
 /*
 ==============
 idInventory::Clear

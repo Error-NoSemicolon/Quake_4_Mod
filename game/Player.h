@@ -1,3 +1,7 @@
+/*
+  Changes: Monster Inventory Class : idMonsterInventory 
+*/
+
 // RAVEN BEGIN
 // bdube: note that this file is no longer merged with Doom3 updates
 //
@@ -192,6 +196,35 @@ typedef enum {
 
 const int	ASYNC_PLAYER_TOURNEY_STATUS_BITS = idMath::BitsForInteger( PTS_NUM_STATES );
 
+//NEW
+
+class idMonsterInventory {
+public: 
+
+	idMonsterInventory() { Clear(); }
+	~idMonsterInventory() { Clear(); }
+
+
+	// save games
+	void					Save(idSaveGame* savefile) const;					// archives object for save game file
+	void					Restore(idRestoreGame* savefile);					// unarchives object from save game file
+
+	void					Clear(void);
+	
+
+	idList<idAI *> monsters; 
+	//adding and removing
+	bool AddMonster(idPlayer* player, idAI* monster);
+	//when adding amosnter, we check the calss name, call the constructor and then adjust the stats
+	bool RemoveMonster(idPlayer* player, int index);
+	//MONSTER add(monster)
+	//Monster remove(monster)
+	//Monster replace (removes and adds a monster) 
+	//deploy a monster (probably a player function to spawn a monter from the inventory)
+
+};
+
+
 class idInventory {
 public:
 	int						maxHealth;
@@ -331,6 +364,7 @@ public:
 		
 	// inventory
 	idInventory				inventory;
+	idMonsterInventory		monsterInventory;
 
 	rvWeapon*						weapon;
 	idEntityPtr<rvViewWeapon>		weaponViewModel;
