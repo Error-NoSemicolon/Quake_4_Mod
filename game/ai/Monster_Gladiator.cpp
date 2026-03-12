@@ -93,6 +93,7 @@ rvMonsterGladiator::rvMonsterGladiator
 */
 rvMonsterGladiator::rvMonsterGladiator ( ) {
 	usingShield = false;
+	defaultName = "monster_gladiator";
 }
 
 void rvMonsterGladiator::InitSpawnArgsVariables ( void )

@@ -42,6 +42,12 @@ idAI::idAI
 =====================
 */
 idAI::idAI ( void ) {
+
+	isParalysed = false;
+	isBurned = false; 
+	isOut = false;
+	isCaught = false; 
+
 	projectile_height_to_distance_ratio = 1.0f;
 
 	aas						= NULL;
@@ -2466,20 +2472,25 @@ idAI::Attack
 =====================
 */
 bool idAI::Attack ( const char* attackName, jointHandle_t joint, idEntity* target, const idVec3& pushVelocity ) {
-	// Get the attack dictionary
-	const idDict* attackDict;
-	attackDict = gameLocal.FindEntityDefDict ( spawnArgs.GetString ( va("def_attack_%s", attackName ) ), false );
-	if ( !attackDict ) {
-		gameLocal.Error ( "could not find attack entityDef 'def_attack_%s (%s)' on AI entity %s", attackName, spawnArgs.GetString ( va("def_attack_%s", attackName ) ), GetName ( ) );
-	}
+		// Get the attack dictionary
+		const idDict* attackDict;
+		attackDict = gameLocal.FindEntityDefDict(spawnArgs.GetString(va("def_attack_%s", attackName)), false);
+		if (!attackDict) {
+			gameLocal.Error("could not find attack entityDef 'def_attack_%s (%s)' on AI entity %s", attackName, spawnArgs.GetString(va("def_attack_%s", attackName)), GetName());
+		}
 
-	// Melee Attack?
-	if ( spawnArgs.GetBool ( va("attack_%s_melee", attackName ), "0" ) ) {
-		return AttackMelee ( attackName, attackDict );
-	}
+		// Melee Attack?
+		if (spawnArgs.GetBool(va("attack_%s_melee", attackName), "0")) {
+			return AttackMelee(attackName, attackDict);
+		}
 
-	// Ranged attack (hitscan or projectile)?
-	return ( AttackRanged ( attackName, attackDict, joint, target, pushVelocity ) != NULL );
+		// Ranged attack (hitscan or projectile)?
+		if (isParalysed && gameLocal.random.RandomInt(10) < 5) {
+			gameLocal.Printf("Paralysed, monster can't move");
+			return false;
+		}
+		return (AttackRanged(attackName, attackDict, joint, target, pushVelocity) != NULL);
+	
 }
 
 /*
@@ -2641,7 +2652,11 @@ idProjectile* idAI::AttackRanged (
 			projectile = NULL;
 		}
 	}
-
+	if (isBurned) {
+		idVec3 dir;
+		Damage(this, this, dir, "damage_blaster", 1, GetAnimator()->GetJointHandle("head")); //overload damage 
+		gameLocal.Printf("Burn damage");
+	}
 	lastAttackTime = gameLocal.time;
 
 	// If shooting at another ai entity then kick off an attack reaction
@@ -2858,8 +2873,16 @@ bool idAI::AttackMelee ( const char *attackName, const idDict* meleeDict ) {
 	if ( enemyEnt->IsType ( idAI::Type ) ) {
 		location = static_cast<idAI*>(enemyEnt)->chestOffsetJoint;
 	}
+	if (isParalysed && gameLocal.random.RandomInt(10) < 5) {
+		gameLocal.Printf("Paralysed, monster can't move");
+		return false;
+	}
 	enemyEnt->Damage( this, this, globalKickDir, meleeDict->GetString ( "classname" ), damageScale, location );
-
+	if (isBurned) {
+		idVec3 dir;
+		Damage(this, this, dir, "damage_blaster", 1, GetAnimator()->GetJointHandle("head")); //overload damage 
+		gameLocal.Printf("Burn damage");
+	}
 	if ( meleeDict->GetString( "fx_impact", NULL ) ) {
 		if ( enemyEnt == gameLocal.GetLocalPlayer() ) {
 			idPlayer *ePlayer = static_cast<idPlayer*>(enemyEnt);

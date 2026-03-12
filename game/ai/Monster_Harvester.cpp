@@ -119,6 +119,7 @@ rvMonsterHarvester::rvMonsterHarvester
 ================
 */
 rvMonsterHarvester::rvMonsterHarvester ( void ) {
+	defaultName = "monster_harvester_combat";
 }
 
 void rvMonsterHarvester::InitSpawnArgsVariables( void )

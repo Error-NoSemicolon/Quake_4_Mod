@@ -24,7 +24,7 @@ public:
 
 	CLASS_PROTOTYPE( rvMonsterFatty );
 
-	rvMonsterFatty ( void ) {}
+	rvMonsterFatty(void) { defaultName = "monster_fatty"; }
 	~rvMonsterFatty ( void );
 	
 	void				InitSpawnArgsVariables			( void );

@@ -72,6 +72,7 @@ rvMonsterIronMaiden::rvMonsterIronMaiden
 rvMonsterIronMaiden::rvMonsterIronMaiden ( void ) {
 	enemyStunTime		= 0;
 	phaseTime			= 0;
+	defaultName = "monster_iron_maiden";
 }
 
 void rvMonsterIronMaiden::InitSpawnArgsVariables ( void ) {

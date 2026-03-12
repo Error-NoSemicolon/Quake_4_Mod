@@ -1,3 +1,7 @@
+/*
+Changes: implementation of Catch function 
+*/
+
 #include "../idlib/precompiled.h"
 #pragma hdrstop
 
@@ -7581,6 +7585,7 @@ idEntity* idGameLocal::HitScan(
 		
 		// Calculate the end point of the trace
 		start    = origin;
+		Printf("Gun Origin:  %d, %d, %d\n", origin.x, origin.y, origin.z);
 		if ( g_perfTest_hitscanShort.GetBool() ) {
 			end		 = start + (dir.ToMat3() * idVec3(idMath::ClampFloat(0,2048,hitscanDict.GetFloat ( "range", "2048" )),0,0));
 		} else {
@@ -7591,7 +7596,8 @@ idEntity* idGameLocal::HitScan(
 		} else {
 			contents = MASK_SHOT_RENDERMODEL|CONTENTS_WATER|CONTENTS_PROJECTILE;
 		}
-		
+		Printf("Gun Dir:  %d, %d, %d\n", dir.x, dir.y, dir.z);
+		Printf("Gun End: %x %y %z\n", end.x, end.y, end.z);
 		// Loop the traces to handle cases where something can be shot through
 		while ( 1 ) {				
 			// Trace to see if we hit any entities
@@ -7728,6 +7734,7 @@ idEntity* idGameLocal::HitScan(
 						}
 						// RAVEN END
 						ent->Damage( owner, owner, dir, damage, damageScale, hitJoint );
+						//MOCHA NOTE: here we can run our add function
 					}
 
 					// Let the entity add its own damage effect
@@ -7811,6 +7818,7 @@ idEntity* idGameLocal::HitScan(
 			}
 			
 			// End of reflection
+			Printf("Ent returned");
 			return ent;
 		} else {
 			PlayEffect( GetEffect( hitscanDict, "fx_reflect", tr.c.materialType ), collisionPoint, tr.c.normal.ToMat3() );
@@ -7829,6 +7837,375 @@ idEntity* idGameLocal::HitScan(
 	assert( false );
 	
 	return NULL;
+}
+
+/*
+================
+idGameLocal::Catch
+
+Modified hitscan function for pokeballs 
+================
+*/
+idEntity* idGameLocal::Catch(
+	//const idDict& hitscanDict,
+	const idVec3& origOrigin, //player origin
+	const idVec3& origDir, //calcualte from player
+	const idVec3& origFxOrigin,
+	idEntity* owner, //this (player)
+	bool			noFX, //false
+	float			damageScale, //damage scale byt dont matter...
+	// twhitaker: added additionalIgnore parameter
+	idEntity* additionalIgnore, //NULL
+	int				areas[2]
+) {
+
+	idVec3		dir;
+	idVec3		origin;
+	idVec3		fxOrigin;
+	idVec3		fxDir;
+	idVec3		impulse;
+	idVec4		hitscanTint(1.0f, 1.0f, 1.0f, 1.0f);
+	int			reflect;
+	float		tracerChance;
+	idEntity* ignore;
+	float		penetrate;
+	bool		hasHitscanTint = 0;
+	float trace_size = 0;
+	bool noBounce = true;
+
+	if (areas) {
+		areas[0] = pvs.GetPVSArea(origFxOrigin);
+		areas[1] = -1;
+	}
+
+	ignore = owner;
+	//penetrate = hitscanDict.GetFloat("penetrate"); //HARD CODE, either 0 or 1
+	penetrate = 0;
+
+	//if (hitscanDict.GetBool("hitscanTint") && owner->IsType(idPlayer::GetClassType())) { HARDCODE hitscan tint
+	if (hasHitscanTint && owner->IsType(idPlayer::GetClassType())) {
+		hitscanTint = ((idPlayer*)owner)->GetHitscanTint();
+	}
+
+	// twhitaker: additionalIgnore parameter
+	if (!additionalIgnore) {
+		additionalIgnore = ignore;
+	}
+
+	origin = origOrigin;
+	fxOrigin = origFxOrigin;
+	dir = origDir;
+	//tracerChance = ((g_perfTest_weaponNoFX.GetBool()) ? 0 : hitscanDict.GetFloat("tracerchance", "0"));
+	tracerChance = 0;
+	
+	//Debug
+	Printf("Player origin, %d %d %d\n", origin.x, origin.y, origin.z);
+	
+	// Apply player powerups
+	/*
+	if (owner && owner->IsType(idPlayer::GetClassType())) {
+		damageScale *= static_cast<idPlayer*>(owner)->PowerUpModifier(PMOD_PROJECTILE_DAMAGE);
+	}
+	*/
+
+	// Run reflections
+	//for (reflect = hitscanDict.GetFloat("reflect", "0"); reflect >= 0; reflect--) {
+	for (reflect = 0; reflect >= 0; reflect--) {
+		idVec3		start;
+		idVec3		end;
+		idEntity* ent;
+		idEntity* actualHitEnt;
+		trace_t		tr;
+		int			contents;
+		int			collisionArea;
+		idVec3		collisionPoint;
+		bool		tracer;
+
+		// Calculate the end point of the trace
+		start = origin;
+		/*
+		if (g_perfTest_hitscanShort.GetBool()) {
+			end = start + (dir.ToMat3() * idVec3(idMath::ClampFloat(0, 2048, hitscanDict.GetFloat("range", "2048")), 0, 0));
+		}
+		else {
+			end = start + (dir.ToMat3() * idVec3(hitscanDict.GetFloat("range", "40000"), 0, 0));
+		} */
+		end = start + (dir.ToMat3() * idVec3(10000, 0, 0)); //set default range to be long cuz we can...
+		Printf("Dir:  %d, %d, %d\n", dir.x, dir.y, dir.z);
+		Printf("End: %x %y %z\n", end.x, end.y, end.z);
+		/*
+		if (g_perfTest_hitscanBBox.GetBool()) {
+			contents = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILE;
+		}
+		else {
+			contents = MASK_SHOT_RENDERMODEL | CONTENTS_WATER | CONTENTS_PROJECTILE;
+		}
+		*/
+		contents = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILE;
+
+
+		// Loop the traces to handle cases where something can be shot through
+		while (1) {
+			// Trace to see if we hit any entities
+// RAVEN BEGIN
+// ddynerman: multiple clip worlds
+			//if (hitscanDict.GetFloat("trace_size", "0") > 0.0f)
+			if (trace_size > 0.0f)
+			{
+				//float range = hitscanDict.GetFloat("range", "1024");
+				float range = 1024;
+				if (range > 4096.0f)
+				{
+					assert(!(range > 4096.0f));
+					//Warning("idGameLocal::HitScan: hitscan def (%s) with trace_size must have max range of 4096!", hitscanDict.GetString("classname"));
+					Warning("idGameLocal::HitScan: hitscan def with trace_size must have max range of 4096!");
+					
+					range = idMath::ClampFloat(0.0f, 4096.0f, range);
+				}
+				end = start + (dir * range);
+				Printf("Dir:  %d, %d, %d, Range: %d", dir.x, dir.y, dir.z, range);
+				Printf("End: %x %y %z", end.x, end.y, end.z);
+				idBounds traceBounds;
+				traceBounds.Zero();
+				//traceBounds.ExpandSelf(hitscanDict.GetFloat("trace_size", "0"));
+				traceBounds.ExpandSelf(trace_size);
+				// twhitaker: additionalIgnore parameter
+				TraceBounds(owner, tr, start, end, traceBounds, contents, additionalIgnore);
+			}
+			else
+			{
+				// twhitaker: additionalIgnore parameter
+				TracePoint(owner, tr, start, end, contents, additionalIgnore);
+			}
+			//gameRenderWorld->DebugArrow( colorRed, start, end, 10, 5000 );
+// RAVEN END
+
+			// If the hitscan hit a no impact surface we can just return out
+			//assert( tr.c.material );
+			if (tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT)) {
+				//PlayEffect(hitscanDict, "fx_path", fxOrigin, dir.ToMat3(), false, tr.endpos, false, EC_IGNORE, hitscanTint);
+				if (random.RandomFloat() < tracerChance) {
+					//PlayEffect(hitscanDict, "fx_tracer", fxOrigin, dir.ToMat3(), false, tr.endpos);
+					tracer = true;
+				}
+				else {
+					tracer = false;
+				}
+
+				if (areas) {
+					collisionArea = pvs.GetPVSArea(tr.endpos);
+					if (collisionArea != areas[0]) {
+						areas[1] = collisionArea;
+					}
+				}
+				Printf("Return Null due to surf_noimpact");
+				return NULL;
+			}
+
+			// computing the collisionArea from the collisionPoint fails sometimes
+			if (areas) {
+				collisionArea = pvs.GetPVSArea(tr.c.point);
+				if (collisionArea != areas[0]) {
+					areas[1] = collisionArea;
+				}
+			}
+			collisionPoint = tr.c.point - (tr.c.normal * tr.c.point - tr.c.dist) * tr.c.normal;
+			ent = entities[tr.c.entityNum];
+			actualHitEnt = NULL;
+			start = collisionPoint;
+
+			// Keep tracing if we hit water
+			if ((ent->GetPhysics()->GetContents() & CONTENTS_WATER) || (tr.c.material && (tr.c.material->GetContentFlags() & CONTENTS_WATER))) {
+				// Apply force to the water entity that was hit
+				//ent->ApplyImpulse(owner, tr.c.id, tr.c.point, -(hitscanDict.GetFloat("push", "5000")) * tr.c.normal);
+				ent->ApplyImpulse(owner, tr.c.id, tr.c.point, -500 * tr.c.normal);
+				// Continue on excluding water
+				contents &= (~CONTENTS_WATER);
+				/*
+				if (!g_perfTest_weaponNoFX.GetBool()) {
+					if (ent->CanPlayImpactEffect(owner, ent)) {
+						if (ent->IsType(idMover::GetClassType())) {
+							ent->PlayEffect(GetEffect(hitscanDict, "fx_impact", tr.c.materialType), collisionPoint, tr.c.normal.ToMat3(), false, vec3_origin, false, EC_IMPACT, hitscanTint);
+						}
+						else {
+							gameLocal.PlayEffect(GetEffect(hitscanDict, "fx_impact", tr.c.materialType), collisionPoint, tr.c.normal.ToMat3(), false, vec3_origin, false, false, EC_IMPACT, hitscanTint);
+						}
+					}
+				}
+				*/
+
+				continue;
+				// Reflect off a bounce target?
+			}
+			else if ((tr.c.material->GetSurfaceFlags() & SURF_BOUNCE) && /*!hitscanDict.GetBool("noBounce")*/ !noBounce) {
+				reflect++;
+			}
+
+			// If the hit entity is bound to an actor use the actor instead (can we also check if it is a monster)
+			if (ent->fl.takedamage && ent->GetTeamMaster() && ent->GetTeamMaster()->IsType(idActor::GetClassType())) {
+				actualHitEnt = ent;
+				ent = ent->GetTeamMaster();
+			}
+
+			if (!gameLocal.isClient) {
+
+				// Apply force to the entity that was hit
+				//ent->ApplyImpulse(owner, tr.c.id, tr.c.point, -tr.c.normal, &hitscanDict);
+
+				// Handle damage to the entity (can we ignore damage and just see if we can catch it)
+				if (ent->fl.takedamage && !((tr.c.material != NULL) && (tr.c.material->GetSurfaceFlags() & SURF_NODAMAGE))) {
+					Printf(ent->GetClassname());
+					return ent; 
+					const char* damage;
+
+					damage = NULL;
+
+					// RAVEN BEGIN
+					// jdischler: code from the other project..to ensure that if an attached head is hit, the body will use the head joint
+					//	otherwise damage zones for head attachments no-worky
+					int hitJoint = CLIPMODEL_ID_TO_JOINT_HANDLE(tr.c.id);
+					if (ent->IsType(idActor::GetClassType()))
+					{
+						idActor* entActor = static_cast<idActor*>(ent);
+						if (entActor && entActor->GetHead() && entActor->GetHead()->IsType(idAFAttachment::GetClassType()))
+						{
+							idAFAttachment* headEnt = static_cast<idAFAttachment*>(entActor->GetHead());
+							if (headEnt && headEnt->entityNumber == tr.c.entityNum)
+							{//hit ent's head, get the proper joint for the head
+								hitJoint = entActor->GetAnimator()->GetJointHandle("head");
+							}
+						}
+					}
+					// RAVEN END
+					// Inflict damage
+					/*
+					if (tr.c.materialType) {
+						//damage = hitscanDict.GetString(va("def_damage_%s", tr.c.materialType->GetName()));
+						damage = tr.c.materialType->GetName();
+					}
+					if (!damage || !*damage) {
+						damage = "damage_machinegun";
+					}
+
+					if (damage && damage[0]) {
+						// RAVEN BEGIN
+						// ddynerman: stats
+						if (owner->IsType(idPlayer::GetClassType()) && ent->IsType(idActor::GetClassType()) && ent != owner && !((idPlayer*)owner)->pfl.dead) {
+							statManager->WeaponHit((idActor*)owner, ent, ((idPlayer*)owner)->GetCurrentWeapon());
+						}
+						// RAVEN END
+						ent->Damage(owner, owner, dir, damage, damageScale, hitJoint);
+						//MOCHA NOTE: here we can run our add function
+					}
+
+					// Let the entity add its own damage effect
+					if (!g_perfTest_weaponNoFX.GetBool()) {
+						ent->AddDamageEffect(tr, dir, damage, owner);
+					}
+				}
+				else {
+					if (actualHitEnt
+						&& actualHitEnt != ent
+						&& (tr.c.material->GetSurfaceFlags() & SURF_BOUNCE)
+						&& actualHitEnt->spawnArgs.GetBool("takeBounceDamage"))
+					{//bleh...
+						const char* damage = NULL;
+						// Inflict damage
+						if (tr.c.materialType) {
+							damage = hitscanDict.GetString(va("def_damage_%s", tr.c.materialType->GetName()));
+						}
+						if (!damage || !*damage) {
+							damage = hitscanDict.GetString("def_damage");
+						}
+						if (damage && damage[0]) {
+							actualHitEnt->Damage(owner, owner, dir, damage, damageScale, CLIPMODEL_ID_TO_JOINT_HANDLE(tr.c.id));
+						}
+					}
+					if (!g_perfTest_weaponNoFX.GetBool()) {
+						ent->AddDamageEffect(tr, dir, hitscanDict.GetString("def_damage"), owner);
+					}
+				}
+				*/
+				}
+
+
+				// Pass through actors
+				if (ent->IsType(idActor::GetClassType()) && penetrate > 0.0f) {
+					start = collisionPoint;
+					additionalIgnore = ent;
+					damageScale *= penetrate;
+					continue;
+				}
+				break;
+			}
+
+			// Path effect 
+			fxDir = collisionPoint - fxOrigin;
+			fxDir.Normalize();
+			//PlayEffect(hitscanDict, "fx_path", fxOrigin, fxDir.ToMat3(), false, collisionPoint, false, EC_IGNORE, hitscanTint);
+			if (!ent->fl.takedamage && random.RandomFloat() < tracerChance) {
+				//PlayEffect(hitscanDict, "fx_tracer", fxOrigin, fxDir.ToMat3(), false, collisionPoint);
+				tracer = true;
+			}
+			else {
+				tracer = false;
+			}
+			/*
+			if (!reflect) {
+				//on initial trace only
+				if (hitscanDict.GetBool("doWhizz")) {
+					//play whizz-by sound if trace is close to player's head
+					CheckPlayerWhizzBy(origin, collisionPoint, ent, owner);
+				}
+			} */
+
+			// Play a different effect when reflecting
+
+			if ((!reflect || ent->fl.takedamage) /* && idStr::Cmp(ent->GetSuperclass(), "idAI") == 0*/) {
+				Printf(ent->GetSuperclass());
+				idMat3 axis;
+
+				// Effect axis when hitting actors is along the direction of impact because actor models are 
+				// very detailed.
+				if (ent->IsType(idActor::GetClassType())) {
+					axis = ((-dir + tr.c.normal) * 0.5f).ToMat3();
+				}
+				else {
+					axis = tr.c.normal.ToMat3();
+				}
+				/*
+				if (!g_perfTest_weaponNoFX.GetBool()) {
+					if (ent->CanPlayImpactEffect(owner, ent)) {
+						if (ent->IsType(idMover::GetClassType())) {
+							ent->PlayEffect(GetEffect(hitscanDict, "fx_impact", tr.c.materialType), collisionPoint, axis, false, vec3_origin, false, EC_IMPACT, hitscanTint);
+						}
+						else {
+							gameLocal.PlayEffect(GetEffect(hitscanDict, "fx_impact", tr.c.materialType), collisionPoint, axis, false, vec3_origin, false, false, EC_IMPACT, hitscanTint);
+						}
+					}
+				} */
+
+				// End of reflection
+				return ent;
+			}
+			else {
+				//PlayEffect(GetEffect(hitscanDict, "fx_reflect", tr.c.materialType), collisionPoint, tr.c.normal.ToMat3());
+			}
+
+			// Calc new diretion based on bounce
+			origin = start;
+			fxOrigin = start;
+			dir = (dir - (2.0f * DotProduct(dir, tr.c.normal) * tr.c.normal));
+			dir.Normalize();
+
+			// Increase damage scale on reflect		
+			//damageScale += hitscanDict.GetFloat("reflect_powerup", "0");
+		}
+
+		assert(false);
+		Printf("Just return null...");
+		return NULL;
+	}
 }
 
 /*

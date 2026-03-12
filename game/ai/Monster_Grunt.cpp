@@ -53,6 +53,7 @@ rvMonsterGrunt::rvMonsterGrunt
 */
 rvMonsterGrunt::rvMonsterGrunt ( void ) {
 	standingMeleeNoAttackTime = 0;
+	defaultName = "monster_grunt";
 }
 
 /*

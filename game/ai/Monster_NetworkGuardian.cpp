@@ -121,6 +121,7 @@ rvMonsterNetworkGuardian::rvMonsterNetworkGuardian ( ) {
 	flagFlying = FLY_NONE;
 	battleStage = 1;
 	strafeSpeed = 0;
+	defaultName = "monster_network_guardian";
 
 }
 

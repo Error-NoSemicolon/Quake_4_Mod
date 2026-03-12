@@ -70,6 +70,7 @@ rvMonsterGunner::rvMonsterGunner
 */
 rvMonsterGunner::rvMonsterGunner ( ) {
 	nextShootTime = 0;
+	defaultName = "monster_gunner";
 }
 
 

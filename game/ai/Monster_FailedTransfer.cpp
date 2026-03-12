@@ -38,6 +38,7 @@ rvMonsterFailedTransfer::rvMonsterFailedTransfer
 */
 rvMonsterFailedTransfer::rvMonsterFailedTransfer ( ) {
 	allowSplit = false;
+	defaultName = "monster_grunt";
 }
 
 /*

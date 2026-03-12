@@ -64,6 +64,7 @@ rvMonsterHarvesterDispersal::rvMonsterHarvesterDispersal
 ================
 */
 rvMonsterHarvesterDispersal::rvMonsterHarvesterDispersal ( void ) {
+	defaultName = "monster_harvester_combat";
 }
 
 void rvMonsterHarvesterDispersal::InitSpawnArgsVariables( void )

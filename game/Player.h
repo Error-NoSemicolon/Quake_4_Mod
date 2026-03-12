@@ -1,5 +1,6 @@
 /*
   Changes: Monster Inventory Class : idMonsterInventory 
+  Powerup enum, added status effects
 */
 
 // RAVEN BEGIN
@@ -149,7 +150,13 @@ enum {
 	POWERUP_TEAM_HEALTH_REGEN,
 	POWERUP_TEAM_DAMAGE_MOD,
 	
-	POWERUP_MAX
+	POWERUP_MAX,
+	
+	//Status
+	POWERUP_BURN,
+	POWERUP_PARALYSIS,
+	POWERUP_FULL_HEAL
+
 };
 
 enum {
@@ -200,8 +207,7 @@ const int	ASYNC_PLAYER_TOURNEY_STATUS_BITS = idMath::BitsForInteger( PTS_NUM_STA
 
 class idMonsterInventory {
 public: 
-
-	idMonsterInventory() { Clear(); }
+	idMonsterInventory() { Clear();	 }
 	~idMonsterInventory() { Clear(); }
 
 
@@ -211,7 +217,7 @@ public:
 
 	void					Clear(void);
 	
-
+	int						index = -1;
 	idList<idAI *> monsters; 
 	//adding and removing
 	bool AddMonster(idPlayer* player, idAI* monster);
@@ -365,6 +371,8 @@ public:
 	// inventory
 	idInventory				inventory;
 	idMonsterInventory		monsterInventory;
+	idAI* activeMonster; 
+	int itemInv[5] = {10, 2, 2, 2, 2}; //itemIvm pokeballs, potion, superpotion, paralysisHeal, burnHeal 
 
 	rvWeapon*						weapon;
 	idEntityPtr<rvViewWeapon>		weaponViewModel;
@@ -373,6 +381,7 @@ public:
 
 
  	idUserInterface *		hud;				// Common hud
+	idUserInterface* monstInv; //monster inventory GUI
 	idUserInterface *		mphud;				// hud overlay containing MP elements
 	
 	idUserInterface *		objectiveSystem;
@@ -829,6 +838,7 @@ public:
 	void					SetCash( float newCashAmount );
 	void					ResetCash();
 // RITUAL END
+
 
 protected:
 	void					SetupHead( const char* modelKeyName = "", idVec3 headOffset = idVec3(0, 0, 0) );

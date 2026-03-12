@@ -1,3 +1,7 @@
+/*
+Changes: Catch function (basically the hitscan function)
+*/
+
 #ifndef __GAME_LOCAL_H__
 #define	__GAME_LOCAL_H__
 
@@ -636,6 +640,7 @@ public:
 	void					SetGameState( gameState_t newState ) { gamestate = newState; }
 	idEntity *				SpawnEntityType( const idTypeInfo &classdef, const idDict *args = NULL, bool bIsClientReadSnapshot = false );
 	bool					SpawnEntityDef( const idDict &args, idEntity **ent = NULL, bool setDefaults = true );
+	idEntity *				ReturnSpawnEntityDef(const idDict& args, idEntity** ent = NULL, bool setDefaults = true);
 	bool					SpawnClientEntityDef( const idDict &args, rvClientEntity **ent = NULL, bool setDefaults = true, const char* spawn = NULL );
 // abahr:
 	idEntity*				SpawnEntityDef( const char* entityDefName, const idDict* additionalArgs = NULL );
@@ -797,6 +802,7 @@ public:
 // bdube: added hitscan
 // twhitaker: added additionalIgnore parameter
 	idEntity*				HitScan				( const idDict& hitscanDef, const idVec3& origin, const idVec3& dir, const idVec3& fxOrigin, idEntity* owner = NULL, bool noFX = false, float damageScale = 1.0f, idEntity * additionalIgnore = NULL, int *areas = NULL );
+	idEntity*				Catch				(/*const idDict& hitscanDef,*/ const idVec3& origin, const idVec3& dir, const idVec3& fxOrigin, idEntity* owner = NULL, bool noFX = false, float damageScale = 1.0f, idEntity* additionalIgnore = NULL, int* areas = NULL);
 // bdube: added effect calls
 	virtual rvClientEffect*	PlayEffect			( const idDecl *effect, const idVec3& origin, const idMat3& axis, bool loop = false, const idVec3& endOrigin = vec3_origin, bool broadcast = false, bool predictBit = false, effectCategory_t category = EC_IGNORE, const idVec4& effectTint = vec4_one );
 	rvClientEffect*			PlayEffect			( const idDict& args, const char* effectName, const idVec3& origin, const idMat3& axis, bool loop = false, const idVec3& endOrigin = vec3_origin, bool broadcast = false, effectCategory_t category = EC_IGNORE, const idVec4& effectTint = vec4_one );

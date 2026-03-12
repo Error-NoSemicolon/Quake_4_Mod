@@ -69,6 +69,7 @@ rvMonsterStreamProtector::rvMonsterStreamProtector
 */
 rvMonsterStreamProtector::rvMonsterStreamProtector ( void ) {
 	painConsecutive	= 0;
+	defaultName = "monster_stream_protector";
 }
 
 void rvMonsterStreamProtector::InitSpawnArgsVariables ( void ) {

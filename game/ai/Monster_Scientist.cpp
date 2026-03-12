@@ -32,6 +32,7 @@ rvMonsterScientist::rvMonsterScientist
 ================
 */
 rvMonsterScientist::rvMonsterScientist ( void ) {
+	defaultName = "monster_scientist";
 }
 
 /*

@@ -238,7 +238,7 @@ rvMonsterBossMakron::rvMonsterBossMakron
 ================
 */
 rvMonsterBossMakron::rvMonsterBossMakron ( void ) {
-
+	defaultName = "monster_makron";
 	//set up this action array
 
 

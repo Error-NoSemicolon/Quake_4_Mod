@@ -71,6 +71,7 @@ rvMonsterSentry::rvMonsterSentry
 rvMonsterSentry::rvMonsterSentry ( void ) {
 	strafeTime	= 0;
 	strafeRight = false;
+	defaultName = "monster_sentry";
 }
 
 void rvMonsterSentry::InitSpawnArgsVariables( void )

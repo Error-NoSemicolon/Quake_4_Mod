@@ -523,6 +523,13 @@ public:
 	int						focusTime;
 	idVec3					currentFocusPos;
 
+	//status
+	bool					isParalysed;
+	bool					isBurned; 
+	bool					isCaught;
+	bool					isOut;
+	const char* defaultName; 
+
 	// Looking
 	bool					allowJointMod;
 	int						alignHeadTime;

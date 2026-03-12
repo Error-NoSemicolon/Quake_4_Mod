@@ -83,6 +83,7 @@ rvMonsterConvoyGround::rvMonsterConvoyGround ( ) {
 	isOpen				= false;		
 	vehicleCollision	= false;
 	moveCurrentAnimRate	= 1.0f;
+	defaultName = "monster_grunt";
 }
 
 void rvMonsterConvoyGround::InitSpawnArgsVariables ( void )

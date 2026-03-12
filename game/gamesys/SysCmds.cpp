@@ -577,6 +577,252 @@ void Cmd_CenterView_f( const idCmdArgs &args ) {
 }
 
 /*
+=======
+Catch a monster
+=======
+*/
+void Cmd_Catch(const idCmdArgs& args) {
+	gameLocal.Printf("Command is running\n");
+	idPlayer* player;
+	int areas[2];
+
+	player = gameLocal.GetLocalPlayer();
+	if (player->itemInv[0] > 0) {
+		idVec3 origin = player->firstPersonViewOrigin;
+		idMat3 axis = player->firstPersonViewAxis;
+		origin += axis[0] * 14; //do we need this?
+
+		float spreadRad = DEG2RAD(0.2);
+		float ang = idMath::Sin(spreadRad * 0.2 /*gameLocal.random.RandomFloat()*/);
+		float spin = (float)DEG2RAD(360.0f) * 0.2 /* gameLocal.random.RandomFloat() */;
+		idVec3 dir = axis[0] + axis[2] * (ang * idMath::Sin(spin)) - axis[1] * (ang * idMath::Cos(spin));
+		dir.Normalize();
+
+		idAI* ent = (idAI*)gameLocal.Catch(origin, dir, origin, player, false, 1.0f, NULL, areas);
+		if (ent && !ent->isCaught) {
+			if ((player->monsterInventory).AddMonster(player, (idAI*)ent)) {
+				ent->health = 0;
+				//idActor* entActor = static_cast<idActor*>(ent);
+				ent->Damage(player, player, dir, "damage_blaster", 5, static_cast<idActor*>(ent)->GetAnimator()->GetJointHandle("head"));
+				gameLocal.Printf("Monster %s caught\n", ent->GetClassname());
+				gameLocal.Printf("Size of inventory... %i\n", (player->monsterInventory).monsters.Num());
+				(player->monsterInventory).monsters[(player->monsterInventory).monsters.Num() - 1]->isCaught = true;
+
+			}
+			else {
+				gameLocal.Printf("Monster could not be caught\n");
+			}
+		}
+		else {
+			gameLocal.Printf("No entity caught\n");
+		}
+		player->itemInv[0] -= 1;
+		gameLocal.Printf("Pokeballs in inventory: %d", player->itemInv[0]);
+	}
+	else {
+		gameLocal.Printf("No more pokeballs in inventory\n");
+	}
+}
+
+/*
+=======
+Deploy a monster
+
+player = gameLocal.GetLocalPlayer();
+	if ( !player || !gameLocal.CheatsOk( false ) ) {
+		return;
+	}
+
+	if ( args.Argc() & 1 ) {	// must always have an even number of arguments
+		gameLocal.Printf( "usage: spawn classname [key/value pairs]\n" );
+		return;
+	}
+
+	yaw = player->viewAngles.yaw;
+
+	value = args.Argv( 1 );
+	dict.Set( "classname", value );
+	dict.Set( "angle", va( "%f", yaw + 180 ) );
+
+	org = player->GetPhysics()->GetOrigin() + idAngles( 0, yaw, 0 ).ToForward() * 80 + idVec3( 0, 0, 1 );
+	dict.Set( "origin", org.ToString() );
+
+	for( i = 2; i < args.Argc() - 1; i += 2 ) {
+
+		key = args.Argv( i );
+		value = args.Argv( i + 1 );
+
+		dict.Set( key, value );
+	}
+
+// RAVEN BEGIN
+// kfuller: want to know the name of the entity I spawned
+	idEntity *newEnt = NULL;
+	gameLocal.SpawnEntityDef( dict, &newEnt );
+
+	if (newEnt)	{
+		gameLocal.Printf("spawned entity '%s'\n", newEnt->name.c_str());
+	}
+=======
+*/
+void Cmd_Deploy(const idCmdArgs& args) {
+	idPlayer* player;
+
+	player = gameLocal.GetLocalPlayer();
+	if (player->monsterInventory.index >= 0) {
+		idAI* monster = player->monsterInventory.monsters[player->monsterInventory.index];
+		if (!monster->isOut) {
+			const char* clsname = monster->defaultName;
+			idDict dict;
+			float yaw = player->viewAngles.yaw;
+			dict.Set("classname", clsname);
+			dict.Set("angle", va("%f", yaw + 180));
+
+			dict.Set("origin", (player->GetPhysics()->GetOrigin() + idAngles(0, yaw, 0).ToForward() * 80 + idVec3(0, 0, 1)).ToString());
+			idEntity* newEnt = NULL;
+			gameLocal.SpawnEntityDef(dict, &newEnt);
+
+			if (newEnt) {
+
+				player->activeMonster = (idAI*)newEnt;
+				player->activeMonster->health = monster->health;
+				player->activeMonster->isParalysed = monster->isParalysed;
+				player->activeMonster->isBurned = monster->isBurned;
+				player->activeMonster->isCaught = monster->isCaught;
+				player->activeMonster->isOut = true;
+				monster->isOut = true;
+
+				player->monsterInventory.index += 1;
+				if (player->monsterInventory.index >= player->monsterInventory.monsters.Num()) {
+					player->monsterInventory.index = 0;
+				}
+			}
+		}
+		
+	}
+
+}
+
+void Cmd_Paralyse(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+
+	if (ent && !ent->isParalysed) {
+		ent->isParalysed = true; 
+		gameLocal.Printf("Paralysed\n");
+	}
+}
+void Cmd_ParalyseHeal(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+	if (player->itemInv[3] > 0) {
+		if (ent && ent->isParalysed) {
+			ent->isParalysed = false;
+		}
+		else {
+			gameLocal.Printf("used paralysis heal, but did nothing.... wasted\n");
+		}
+		player->itemInv[3] -= 1;
+		gameLocal.Printf("Paralysis Heals in inventory: %d\n", player->itemInv[3]);
+	}
+	else {
+		gameLocal.Printf("No Paralysis Heal in Inventory\n");
+	}
+}
+
+void Cmd_Burn(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+
+	if (ent && !ent->isBurned) {
+		ent->isBurned = true;
+		gameLocal.Printf("Burned\n");
+	}
+}
+void Cmd_BurnHeal(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+	if (player->itemInv[4] > 0) {
+		if (ent && ent->isBurned) {
+			ent->isBurned = false;
+		}
+		else {
+			gameLocal.Printf("used burn heal, but did nothing.... wasted\n");
+		}
+		player->itemInv[4] -= 1;
+		gameLocal.Printf("Burn Heals in inventory: %d\n", player->itemInv[4]);
+	}
+	else {
+		gameLocal.Printf("No Burn Heal in Inventory\n");
+	}
+}
+
+void Cmd_Potion(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+	if (player->itemInv[1] > 0) {
+		if (ent) {
+			int health = ent->health;
+			ent->health = health + 10;
+		}
+		else {
+			gameLocal.Printf("No active monster, potion wasted\n");
+		}
+		player->itemInv[1] -= 1;
+		gameLocal.Printf("Potions in inventory: %d\n", player->itemInv[1]);
+	}
+	else {
+		gameLocal.Printf("No Potion in Inventory\n");
+	}
+}
+
+void Cmd_SuperPotion(const idCmdArgs& args) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster;
+	if (player->itemInv[2] > 0) {
+		if (ent) {
+			int health = ent->health;
+			ent->health = health + 50;
+		}
+		else {
+			gameLocal.Printf("No active monster, super potion wasted\n");
+		}
+		player->itemInv[2] -= 1;
+		gameLocal.Printf("Super potions in inventory: %d\n", player->itemInv[2]);
+	}
+	else {
+		gameLocal.Printf("No Super Potion in Inventory\n");
+	}
+}
+
+void Cmd_showHealth(const idCmdArgs& args) {
+	idPlayer* player;
+	player = gameLocal.GetLocalPlayer();
+	gameLocal.Printf("Health of %s: %d\n", player->activeMonster->GetClassname(), player->activeMonster->health);
+}
+
+void Cmd_Damage(const idCmdArgs& args) {
+	idPlayer* player;
+	int areas[2];
+
+	player = gameLocal.GetLocalPlayer();
+	idAI* ent = player->activeMonster; 
+	idVec3 origin = player->firstPersonViewOrigin;
+	idMat3 axis = player->firstPersonViewAxis;
+	origin += axis[0] * 14; //do we need this?
+
+	float spreadRad = DEG2RAD(0.2);
+	float ang = idMath::Sin(spreadRad * 0.2 /*gameLocal.random.RandomFloat()*/);
+	float spin = (float)DEG2RAD(360.0f) * 0.2 /* gameLocal.random.RandomFloat() */;
+	idVec3 dir = axis[0] + axis[2] * (ang * idMath::Sin(spin)) - axis[1] * (ang * idMath::Cos(spin));
+	dir.Normalize();
+
+	if (ent) {
+		ent->Damage(player, player, dir, "damage_blaster", 1, static_cast<idActor*>(ent)->GetAnimator()->GetJointHandle("head"));
+	}
+}
+
+/*
 ==================
 Cmd_God_f
 
@@ -3232,6 +3478,18 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "buyMenu",				Cmd_ToggleBuyMenu_f,		CMD_FL_GAME,				"Toggle buy menu (if in a buy zone and the game type supports it)" );
 	cmdSystem->AddCommand( "buy",					Cmd_BuyItem_f,				CMD_FL_GAME,				"Buy an item (if in a buy zone and the game type supports it)" );
 // RITUAL END
+	cmdSystem->AddCommand("catch", Cmd_Catch, CMD_FL_GAME | CMD_FL_CHEAT, "catch pokemon");
+	cmdSystem->AddCommand("deploy", Cmd_Deploy, CMD_FL_GAME | CMD_FL_CHEAT, "deploy pokemon");
+	cmdSystem->AddCommand("return", Cmd_Deploy, CMD_FL_GAME | CMD_FL_CHEAT, "return pokemon");
+	cmdSystem->AddCommand("paralysisHeal", Cmd_ParalyseHeal, CMD_FL_GAME | CMD_FL_CHEAT, "heal paralysis");
+	cmdSystem->AddCommand("burnHeal", Cmd_BurnHeal, CMD_FL_GAME | CMD_FL_CHEAT, "heal burn");
+	cmdSystem->AddCommand("potion", Cmd_Potion, CMD_FL_GAME | CMD_FL_CHEAT, "potion that adds 10");
+	cmdSystem->AddCommand("superPotion", Cmd_SuperPotion, CMD_FL_GAME | CMD_FL_CHEAT, "potion that adds 50");
+	cmdSystem->AddCommand("paralyse", Cmd_Paralyse, CMD_FL_GAME | CMD_FL_CHEAT, "paralyse active pokemon");
+	cmdSystem->AddCommand("burn", Cmd_Burn, CMD_FL_GAME | CMD_FL_CHEAT, "burn active pokemon");
+	cmdSystem->AddCommand("damage", Cmd_Damage, CMD_FL_GAME | CMD_FL_CHEAT, "damage active pokemon");
+	cmdSystem->AddCommand("showHealth", Cmd_showHealth, CMD_FL_GAME | CMD_FL_CHEAT, "show health of active pokemon");
+
 
 }
 

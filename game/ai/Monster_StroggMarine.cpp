@@ -80,6 +80,7 @@ rvMonsterStroggMarine::rvMonsterStroggMarine
 */
 rvMonsterStroggMarine::rvMonsterStroggMarine ( ) {
 	nextShootTime = 0;
+	defaultName = "marine_medic";
 }
 
 void rvMonsterStroggMarine::InitSpawnArgsVariables( void )

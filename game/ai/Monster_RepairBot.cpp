@@ -71,6 +71,7 @@ rvMonsterRepairBot::rvMonsterRepairBot
 ================
 */
 rvMonsterRepairBot::rvMonsterRepairBot ( ) {
+	defaultName = "monster_repair_bot";
 }
 
 void rvMonsterRepairBot::InitSpawnArgsVariables( void )

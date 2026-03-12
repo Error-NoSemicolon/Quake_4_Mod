@@ -93,6 +93,7 @@ rvMonsterConvoyHover::rvMonsterConvoyHover
 ================
 */
 rvMonsterConvoyHover::rvMonsterConvoyHover ( void ) {
+	
 }
 
 /*

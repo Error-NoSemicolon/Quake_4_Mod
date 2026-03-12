@@ -204,6 +204,8 @@ Monster Inventory: Clear
 */
 void idMonsterInventory::Clear(void) {
 	//clear everything...
+	monsters.Clear();
+
 }
 
 /*
@@ -214,10 +216,13 @@ bool idMonsterInventory::AddMonster(idPlayer* player, idAI* monster) {
 	if (monsters.Num() < MAX_MONSTERS) {
 		//get the type of the monster
 		const char* clsname = monster->GetClassname();
-		//invoke constructors
-
+		//invoke constructors or if possible copy a referene to that opject 
+		 idTypeInfo* typeInfo = monster->GetClass(clsname);
+		 monsters.Append(static_cast<idAI*>(typeInfo->CreateInstance()));
 		//set special properties here, heal up, etc
 		//despawn that monster
+		 monster->health = 0; 
+		 index++; 
 		return true; 
 	}
 	return false;
@@ -232,6 +237,7 @@ bool idMonsterInventory::RemoveMonster(idPlayer* player, int index) {
 	}
 	return false; 
 }
+
 /*
 ==============
 idInventory::Clear

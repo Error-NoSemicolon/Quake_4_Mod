@@ -85,6 +85,7 @@ rvMonsterBossBuddy::rvMonsterBossBuddy( void )
 	mIsShielded = false;
 	mRequestedZoneMove = false;
 	mRequestedRecharge = false;
+	defaultName = "monster_bossbuddy";
 //	mCanIdle = false;
 //	mChaseMode = true;
 }

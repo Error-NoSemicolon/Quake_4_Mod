@@ -66,6 +66,7 @@ rvMonsterBerserker::rvMonsterBerserker
 rvMonsterBerserker::rvMonsterBerserker ( ) {
 	painConsecutive	= 0;
 	standingMeleeNoAttackTime = 0;
+	defaultName = "monster_berserker";
 }
 
 /*
